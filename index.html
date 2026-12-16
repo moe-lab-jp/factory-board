@@ -82,6 +82,7 @@ body.fallback-lock{overflow:hidden}
 @media(max-width:480px){.quick{grid-template-columns:1fr}.quick-qr img{width:108px;height:108px}.quick-title{font-size:16px}.quick-card{padding:10px}.cal-icon{width:44px;height:48px}.quick-calendar .quick-text{max-width:260px}}
 
 @media(min-width:1280px) and (max-height:850px){.shell{padding-top:15px;padding-bottom:18px}.topline{padding-bottom:12px}.heading{margin-top:26px;margin-bottom:18px}.tile{min-height:172px;padding:16px 22px 15px}.symbol{margin:10px 0 9px;font-size:28px}.meta{margin-top:7px}.footer{margin-top:18px;padding-top:12px}.grid{gap:12px}}
+.weatherstrip{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;border:1px solid #687467;background:#202b24;padding:9px 16px;margin:14px 0 0;color:var(--ink);font-size:14px}.weatherstrip strong{color:var(--amber)}.weatherstrip b{font:700 21px Consolas,monospace}.weatherstrip small{color:var(--muted)}.weatherstrip .wxwarn{color:#f4b74f;font-weight:700}@media(max-width:650px){.weatherstrip{gap:8px 16px}.weatherstrip b{font-size:18px}}
 </style>
 </head>
 <body>
@@ -94,6 +95,7 @@ body.fallback-lock{overflow:hidden}
   </div>
 </header>
 <section class="dashboard" id="dashboard">
+<aside class="weatherstrip" aria-label="土山アメダス観測情報"><strong>土山 AMEDAS</strong><span>気温 <b id="wxTemp">--</b> ℃</span><span>湿度 <b id="wxHum">--</b> %</span><span>風 <b id="wxWind">--</b></span><span>降水量(1h) <b id="wxRain">--</b> mm</span><small id="wxTime" role="status">取得中</small><span class="wxwarn" id="wxWarn"></span><small>出典：気象庁</small></aside>
   <div class="heading"><div><h1>工程管理情報ボード</h1><p class="translation heading-translation" lang="id">Papan Informasi Manajemen Produksi</p><p>PRODUCTION CONTROL / DOCUMENT ACCESS</p></div><aside class="quick" aria-label="便利なリンク">
       <div class="quick-label"><span class="stripes" aria-hidden="true"></span>QUICK ACCESS / SHARE <span class="jp">（便利なリンク）</span></div>
       <div class="quick-card quick-qr">
@@ -157,6 +159,15 @@ document.addEventListener('fullscreenchange',syncFullscreen);
 document.addEventListener('webkitfullscreenchange',syncFullscreen);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pdfbox.classList.contains('fallback-fullscreen'))leaveFullscreen();});
 document.getElementById('back').addEventListener('click',async()=>{await leaveFullscreen();frame.src='about:blank';viewer.classList.remove('active');dash.classList.remove('hidden');currentPdf='';window.scrollTo(0,0);});
+</script>
+<script>
+(()=>{const base='https://www.jma.go.jp/bosai/amedas/data/';const el=id=>document.getElementById(id);const dirs=['静穏','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西','北'];let running=false,last=null;
+const val=(d,k)=>Array.isArray(d[k])&&d[k][1]===0&&Number.isFinite(d[k][0])?d[k][0]:null;
+const fmt=(v,n)=>v===null?'--':v.toFixed(n);
+function stamp(d){return new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);}
+async function get(url){const c=new AbortController();const t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(url,{cache:'no-store',signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.text();}finally{clearTimeout(t);}}
+async function refresh(){if(running)return;running=true;try{const s=(await get(base+'latest_time.txt')).trim();const date=new Date(s);if(!Number.isFinite(date.getTime()))throw Error('time');const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date);const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));const key=p.year+p.month+p.day+p.hour+p.minute+p.second;const all=JSON.parse(await get(base+'map/'+key+'.json'));const d=all['60236'];if(!d)throw Error('station');const t=val(d,'temp'),h=val(d,'humidity'),w=val(d,'wind'),dir=val(d,'windDirection'),rain=val(d,'precipitation1h');el('wxTemp').textContent=fmt(t,1);el('wxHum').textContent=fmt(h,0);el('wxWind').textContent=(w===0?'静穏':(dirs[dir]&&dir!==0?dirs[dir]:'--'))+' '+fmt(w,1)+' m/s';el('wxRain').textContent=fmt(rain,1);last=date;el('wxTime').textContent=stamp(date)+' 観測'+(Date.now()-date.getTime()>30*60000?'（更新遅延）':'');el('wxWarn').textContent=t===null?'':t<=2?'低温・凍結注意':t>=30?'高温注意':'';}catch(e){el('wxTime').textContent=last?stamp(last)+' 観測（更新失敗）':'観測情報取得不可';}finally{running=false;}}
+refresh();setInterval(refresh,600000);})();
 </script>
 </body>
 </html>
